@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Music Runner APK</title>
+    <style>
+        /* --- ESTILOS GENERALES --- */
+        @font-face { font-family: 'GameFont'; src: url('assets/fonts/fuente.ttf'); }
+        body { margin: 0; overflow: hidden; background-color: #000; font-family: 'GameFont', 'Segoe UI', sans-serif; color: white; user-select: none; touch-action: none; }
+        
+        #viewport { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 0; }
+        #game-background { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: -1; background-size: cover; background-position: center; }
+
+        /* --- PANTALLA 1: SPLASH (CARGA) --- */
+        #splash-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000 url('assets/img/splash_bg.jpg') no-repeat center center; background-size: cover;
+            z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .loader-container { width: 80%; max-width: 400px; height: 20px; background: #333; border: 2px solid #555; border-radius: 10px; overflow: hidden; margin-top: 20px; }
+        #loader-bar { width: 0%; height: 100%; background: #00ffcc; transition: width 0.2s; }
+        #loader-text { margin-top: 10px; color: #00ffcc; font-size: 14px; font-weight: bold; text-shadow: 1px 1px 2px black; }
+
+        /* --- PANTALLA 2: INICIO (START) --- */
+        #start-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: url('assets/img/start_bg.jpg') no-repeat center center; background-size: cover;
+            z-index: 5000; display: none; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .game-title { font-size: 60px; color: #00ffcc; text-shadow: 0 0 20px #00ffcc, 4px 4px 0px #000; margin-bottom: 50px; text-align: center; line-height: 1; }
+        .blink { animation: blinker 1.5s linear infinite; }
+        @keyframes blinker { 50% { opacity: 0; } }
+        .btn-start-game {
+            background: linear-gradient(45deg, #ff00cc, #3333ff); border: 2px solid white; color: white;
+            padding: 15px 40px; font-size: 24px; border-radius: 50px; cursor: pointer; font-weight: bold;
+            box-shadow: 0 0 20px rgba(255, 0, 204, 0.5); text-transform: uppercase;
+        }
+
+        /* --- PANTALLA 3: MENÚ PRINCIPAL (LOBBY) --- */
+        #menu-panel { 
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; 
+            background: rgba(0,0,0,0.85); z-index: 100; 
+            display: none; flex-direction: column; align-items: center; justify-content: center;
+        }
+        #menu-content { width: 90%; max-width: 400px; text-align: center; }
+        .menu-btn { width: 100%; padding: 15px; margin: 10px 0; background: #333; border: 1px solid #555; color: white; font-size: 18px; cursor: pointer; border-radius: 5px; }
+        .menu-btn.play { background: #00aa00; border-color: #00ff00; font-weight: bold; font-size: 22px; }
+        
+        /* RECORDS BOX */
+        #records-box { background: #222; border: 2px solid gold; padding: 10px; margin-top: 10px; border-radius: 5px; text-align: center; display:none; }
+        .rec-row { display: flex; justify-content: space-between; font-size: 14px; color: #eee; border-bottom: 1px solid #444; padding: 4px 0; }
+        .rec-row:first-child { color: gold; font-weight: 900; font-size: 16px; }
+
+        /* HUD & GAMEPLAY */
+        #hud-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 50; display:none; }
+        #level-display { position: absolute; top: 10px; left: 20px; font-size: 24px; font-weight: 900; color: #00ffcc; text-shadow: 2px 2px 0 #000; background: rgba(0,0,0,0.5); padding: 5px 15px; border-radius: 10px; border: 2px solid #00ffcc; }
+        #score-box { position: absolute; top: 50px; right: 20px; font-size: 20px; font-weight: bold; text-shadow: 2px 2px black; text-align: right; }
+        #btn-mute { position: absolute; top: 10px; right: 20px; font-size: 30px; cursor: pointer; pointer-events: auto; background: none; border: none; color: white; text-shadow: 0 0 5px black; z-index: 60; }
+        
+        #hud-powers { position: absolute; top: 60px; left: 0; width: 100%; display: flex; justify-content: center; gap: 30px; pointer-events: none; }
+        .power-hud { display: none; text-align: center; }
+        .timer-big { font-size: 35px; font-weight: 900; line-height: 1; }
+        .label-small { font-size: 10px; font-weight: bold; letter-spacing: 1px; background:rgba(0,0,0,0.5); padding:2px 5px; border-radius:4px; margin-top:2px; }
+        #shield-hud { color: #00ffff; text-shadow: 0 0 10px #00ffff; } 
+        #hammer-hud { color: #ffd700; text-shadow: 0 0 10px #ff8800; } 
+        #iron-hud { color: #ff3333; text-shadow: 0 0 10px #ffcc00; }
+
+        #power-text-indicator { display: none; position: absolute; top: 120px; left: 50%; transform: translateX(-50%); font-size: 32px; font-weight: 900; color: white; text-align: center; text-shadow: 0 0 15px black, 0 0 5px currentColor; letter-spacing: 2px; animation: pulseText 0.5s infinite alternate; z-index: 55; width: 100%; }
+        @keyframes pulseText { from { transform: translateX(-50%) scale(1); } to { transform: translateX(-50%) scale(1.1); } }
+
+        /* OVERLAYS */
+        .overlay { display: none; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 150; align-items: center; justify-content: center; flex-direction: column; }
+        .big-txt { font-size: 80px; font-weight: 900; margin-bottom: 20px; text-align: center; color:white; }
+        .sub-txt { font-size: 24px; color: #ccc; margin-bottom: 30px; text-align:center; }
+        .action-btn { padding: 20px 50px; font-size: 24px; cursor: pointer; background: #00ffcc; border: none; border-radius: 50px; font-weight: bold; margin-top: 10px; color:black; }
+        .action-btn.secondary { background: #555; color: white; border: 1px solid #777; font-size: 16px; padding: 10px 30px; margin-top: 10px; }
+        #countdown-txt { font-size: 150px; color: #00ffcc; }
+        
+        #quiz-layer { background: rgba(0,0,0,0.95); z-index: 200; }
+        #quiz-box { width: 80%; max-width: 600px; background: #222; border: 2px solid #00ffcc; border-radius: 10px; padding: 20px; text-align: center; position: relative; display:flex; flex-direction:column; align-items:center;}
+        #quiz-timer-bar { width: 100%; height: 10px; background: #333; margin-bottom: 20px; border-radius: 5px; overflow: hidden; }
+        #quiz-timer-fill { width: 100%; height: 100%; background: #00ffcc; transition: width 1s linear; }
+        #quiz-question { font-size: 24px; color: white; margin-bottom: 20px; font-weight: bold; }
+        .quiz-option { display: block; width: 100%; padding: 15px; margin: 10px 0; background: #444; color: white; border: 1px solid #666; font-size: 18px; cursor: pointer; border-radius: 5px; transition: 0.2s; }
+        .quiz-option.correct { background: #00aa00; border-color: #00ff00; }
+        .quiz-option.wrong { background: #aa0000; border-color: #ff0000; }
+        #quiz-reward-img { width: 80px; height: 80px; object-fit: contain; margin-bottom: 10px; border: 2px solid gold; border-radius: 10px; background: #000; display:none; }
+        #quiz-options { width: 100%; }
+
+        .shake-effect { animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both; transform: translate3d(0, 0, 0); }
+        @keyframes shake { 10%, 90% { transform: translate3d(-1px, 0, 0); } 20%, 80% { transform: translate3d(2px, 0, 0); } 30%, 50%, 70% { transform: translate3d(-4px, 0, 0); } 40%, 60% { transform: translate3d(4px, 0, 0); } }
+
+        #debug-console { display:none; } /* Ocultamos debug para APK */
+    </style>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r132/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/fflate@0.7.4/umd/index.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.0/examples/js/loaders/FBXLoader.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.132.0/examples/js/loaders/GLTFLoader.js"></script>
+</head>
+<body>
+
+    <div id="game-background"></div>
+    <div id="viewport"></div>
+
+    <div id="splash-screen">
+        <h1 style="color:#00ffcc; font-size:40px; margin:0;">STUDIO GAMES</h1>
+        <div class="loader-container"><div id="loader-bar"></div></div>
+        <div id="loader-text">Cargando 0%</div>
+    </div>
+
+    <div id="start-screen">
+        <div class="game-title">MUSIC<br>RUNNER</div>
+        <button class="btn-start-game blink" onclick="goToMenu()">TOCAR PARA INICIAR</button>
+    </div>
+
+    <div id="menu-panel">
+        <div id="menu-content">
+            <h2 style="color:#00ffcc; margin-bottom:20px;">SELECCIONAR NIVEL</h2>
+            
+            <select id="level-selector" class="menu-btn">
+                <option value="0">NIVEL 1</option><option value="1">NIVEL 2</option><option value="2">NIVEL 3</option>
+                <option value="3">NIVEL 4</option><option value="4">NIVEL 5</option>
+                <option value="5">NIVEL 6 (Bonus)</option><option value="6">NIVEL 7 (Bonus)</option><option value="7">NIVEL 8 (Bonus)</option>
+                <option value="8">NIVEL 9 (Speed+)</option><option value="9">NIVEL 10 (Insane)</option>
+                <option value="10">NIVEL 11 (ENDLESS)</option>
+            </select>
+
+            <button class="menu-btn play" onclick="startGame()">JUGAR</button>
+            <button class="menu-btn" onclick="toggleRecords()" style="color:gold; border-color:gold;">🏆 RÉCORDS (Niv 11)</button>
+            
+            <div id="records-box">
+                <div style="color:gold; font-weight:bold; margin-bottom:5px;">TOP 3 ENDLESS</div>
+                <div id="rec-list"></div>
+            </div>
+            
+            <div id="total-bank-menu" style="margin-top:20px; font-size:20px; color:gold; font-weight:bold;">TOTAL: 0 🟡</div>
+        </div>
+    </div>
+
+    <div id="hud-layer">
+        <button id="btn-mute" onclick="toggleMute()">🔊</button>
+        <div id="level-display">NIVEL 1</div>
+        <div id="score-box">TIEMPO: 30s<br>🟡 0 / 8</div>
+        <div id="hud-powers">
+            <div id="shield-hud" class="power-hud"><div id="shield-timer" class="timer-big">10</div><div class="label-small">ESCUDO</div></div>
+            <div id="hammer-hud" class="power-hud"><div id="hammer-timer" class="timer-big">10</div><div class="label-small">X2</div></div>
+            <div id="iron-hud" class="power-hud"><div id="iron-timer" class="timer-big">15</div><div class="label-small">IRON</div></div>
+        </div>
+        <div id="power-text-indicator"></div>
+    </div>
+
+    <div id="countdown-layer" class="overlay"><div id="countdown-txt">3</div></div>
+    
+    <div id="pause-screen" class="overlay">
+        <div class="big-txt">PAUSA</div>
+        <button class="action-btn" onclick="togglePause()">REANUDAR</button>
+        <button class="action-btn secondary" onclick="location.reload()">SALIR AL MENÚ</button>
+    </div>
+    
+    <div id="quiz-layer" class="overlay">
+        <div id="quiz-box">
+            <h2 style="color:#00ffcc; margin-top:0;">¡GANA ESTE PODER!</h2>
+            <img id="quiz-reward-img" src="" alt="Reward">
+            <div id="quiz-timer-bar"><div id="quiz-timer-fill"></div></div>
+            <div id="quiz-question">¿Pregunta?</div>
+            <div id="quiz-options"></div>
+        </div>
+    </div>
+
+    <div id="gameover" class="overlay">
+        <div class="big-txt" style="color:red; margin-bottom:5px;">GAME OVER</div>
+        <div id="total-bank" class="bank-txt">TOTAL: 0 🟡</div>
+        <div id="endless-ranking-container" style="display:none; background:rgba(0,0,0,0.8); border:2px solid gold; padding:15px; border-radius:10px; margin-bottom:20px; width:80%; max-width:300px;">
+            <div style="color:gold; font-weight:900; font-size:18px; text-align:center; margin-bottom:10px;">🏆 TOP 3 RÉCORDS</div>
+            <div id="gameover-rec-list"></div>
+        </div>
+        <div id="total-progress" class="progress-container"></div>
+        <button class="action-btn" onclick="retryLevel()">REINICIAR</button>
+        <button class="action-btn secondary" onclick="location.reload()">MENÚ</button>
+    </div>
+
+    <div id="level-complete" class="overlay"><div class="big-txt" style="color:#00ffcc">¡NIVEL SUPERADO!</div><div class="sub-txt" id="complete-msg"></div><button class="action-btn" onclick="nextLevel()">SIGUIENTE</button></div>
+    <div id="bonus-complete" class="overlay"><div class="big-txt" style="color:gold">¡TIEMPO!</div><div class="sub-txt" id="bonus-msg"></div><button class="action-btn" onclick="nextLevel()">SIGUIENTE</button></div>
+    <div id="game-win" class="overlay"><div class="big-txt" style="color:gold">¡JUEGO COMPLETADO!</div><button class="action-btn" onclick="location.reload()">MENU</button></div>
+
+    <script>
+        // --- 1. DEFINICIÓN DE RECURSOS (HARDCODED) ---
+        const ASSETS = {
+            models: {
+                char: 'assets/models/personaje.fbx',
+                world: 'assets/models/mundo.fbx',
+                iron: 'assets/models/ironman.fbx',
+                helmet: 'assets/models/casco.fbx',
+                obs: 'assets/models/valla.fbx',
+                high: 'assets/models/valla_alta.fbx',
+                coin: 'assets/models/moneda.fbx',
+                shield: 'assets/models/escudo.fbx',
+                hammer: 'assets/models/martillo.fbx'
+            },
+            anims: {
+                run: 'assets/anims/correr.fbx',
+                jump: 'assets/anims/saltar.fbx',
+                slide: 'assets/anims/deslizar.fbx',
+                crash: 'assets/anims/chocar.fbx',
+                idle: 'assets/anims/reposo.fbx'
+            },
+            audio: {
+                music1: 'assets/audio/musica1.mp3',
+                music2: 'assets/audio/musica2.mp3',
+                music3: 'assets/audio/musica3.mp3',
+                music4: 'assets/audio/musica4.mp3',
+                music5: 'assets/audio/musica5.mp3',
+                coin: 'assets/audio/fx_moneda.mp3',
+                shield: 'assets/audio/fx_escudo.mp3',
+                hammer: 'assets/audio/fx_martillo.mp3',
+                iron: 'assets/audio/fx_ironman.mp3',
+                crash: 'assets/audio/fx_choque.mp3'
+            },
+            img: {
+                gameBg: 'assets/img/game_bg.jpg',
+                shield: 'assets/img/img_escudo.png',
+                hammer: 'assets/img/img_martillo.png',
+                iron: 'assets/img/img_ironman.png'
+            }
+        };
+
+        const MUSIC_QUIZ = [
+            { q: "¿Cuántos tiempos vale una Redonda?", o: ["4 tiempos", "2 tiempos", "1 tiempo"], a: 0 },
+            { q: "¿Qué figura vale medio tiempo?", o: ["Negra", "Corchea", "Blanca"], a: 1 },
+            { q: "¿Dónde nació Mozart?", o: ["Viena", "Salzburgo", "Berlín"], a: 1 },
+            { q: "¿Cuántas líneas tiene el pentagrama?", o: ["4", "5", "6"], a: 1 },
+            { q: "¿Qué significa 'Piano' en dinámica?", o: ["Fuerte", "Suave", "Rápido"], a: 1 },
+            { q: "¿Quién compuso la 5ta Sinfonía?", o: ["Bach", "Beethoven", "Chopin"], a: 1 },
+            { q: "¿Cuál es la nota sol en clave de sol?", o: ["1ra línea", "2da línea", "3ra línea"], a: 1 },
+            { q: "¿Qué instrumento es de viento madera?", o: ["Trompeta", "Clarinete", "Violín"], a: 1 },
+            { q: "¿Cuántas teclas tiene un piano estándar?", o: ["66", "88", "92"], a: 1 },
+            { q: "¿Qué figura vale 2 tiempos?", o: ["Blanca", "Negra", "Redonda"], a: 0 },
+            { q: "¿Qué significa 'Forte'?", o: ["Suave", "Fuerte", "Lento"], a: 1 },
+            { q: "¿Cuál es el instrumento más grave de cuerda?", o: ["Violín", "Contrabajo", "Cello"], a: 1 },
+            { q: "¿En qué periodo vivió Bach?", o: ["Barroco", "Clásico", "Romántico"], a: 0 },
+            { q: "¿Qué es un acorde?", o: ["1 nota", "2 notas", "3 o más notas"], a: 2 },
+            { q: "¿Qué silencio parece un sombrero?", o: ["Blanca", "Redonda", "Negra"], a: 0 },
+            { q: "¿Cuál no es un instrumento de percusión?", o: ["Tambor", "Flauta", "Xilófono"], a: 1 },
+            { q: "¿Qué nota está entre Do y Mi?", o: ["Fa", "Re", "Sol"], a: 1 },
+            { q: "¿Qué clave se usa para notas graves?", o: ["Sol", "Fa", "Do"], a: 1 },
+            { q: "¿Qué significa Allegro?", o: ["Lento", "Rápido/Alegre", "Triste"], a: 1 },
+            { q: "¿Quién es el rey del Pop?", o: ["Elvis", "Michael Jackson", "Prince"], a: 1 },
+            { q: "¿Cuántas cuerdas tiene la guitarra?", o: ["4", "5", "6"], a: 2 },
+            { q: "¿Qué figura vale 1 tiempo?", o: ["Negra", "Corchea", "Blanca"], a: 0 },
+            { q: "¿Qué es el metrónomo?", o: ["Mide afinación", "Mide el tiempo", "Graba sonido"], a: 1 },
+            { q: "¿Qué nota sigue a Si?", o: ["La", "Do", "Re"], a: 1 },
+            { q: "¿Instrumento principal de Chopin?", o: ["Violín", "Piano", "Flauta"], a: 1 },
+            { q: "¿Qué es un Crescendo?", o: ["Bajar volumen", "Subir volumen", "Mantener volumen"], a: 1 },
+            { q: "¿Cuántas semicorcheas entran en una negra?", o: ["2", "3", "4"], a: 2 },
+            { q: "¿El saxofón es de qué familia?", o: ["Metal", "Viento Madera", "Cuerda"], a: 1 },
+            { q: "¿Qué país es famoso por el Tango?", o: ["Brasil", "Argentina", "España"], a: 1 },
+            { q: "¿Qué es una escala pentatónica?", o: ["5 notas", "7 notas", "8 notas"], a: 0 },
+            { q: "¿La batería es un instrumento de...?", o: ["Cuerda", "Percusión", "Viento"], a: 1 },
+            { q: "¿Qué compás tiene 3 tiempos?", o: ["4/4", "3/4", "2/4"], a: 1 },
+            { q: "¿Qué es el 'tempo'?", o: ["Volumen", "Velocidad", "Altura"], a: 1 },
+            { q: "¿Quién compuso las 4 Estaciones?", o: ["Vivaldi", "Verdi", "Mozart"], a: 0 },
+            { q: "¿Qué es un sostenido (#)?", o: ["Sube medio tono", "Baja medio tono", "Anula alteración"], a: 0 },
+            { q: "¿Qué es un bemol (b)?", o: ["Sube medio tono", "Baja medio tono", "Anula alteración"], a: 1 },
+            { q: "¿Instrumento de 4 cuerdas gruesas?", o: ["Guitarra", "Bajo", "Ukelele"], a: 1 },
+            { q: "¿Qué es una orquesta?", o: ["Grupo de rock", "Conjunto de instrumentos", "Un solista"], a: 1 },
+            { q: "¿Qué nota es la 5ta de Do?", o: ["Mi", "Fa", "Sol"], a: 2 },
+            { q: "¿Símbolo de silencio de negra?", o: ["Rayo", "Sombrero", "Círculo"], a: 0 },
+            { q: "¿Cuál es la tonalidad relativa menor de Do Mayor?", o: ["La Menor", "Mi Menor", "Re Menor"], a: 0 },
+            { q: "¿Quién compuso el oratorio 'El Mesías'?", o: ["Bach", "Handel", "Beethoven"], a: 1 },
+            { q: "¿Qué intervalo tiene 7 semitonos?", o: ["5ta Justa", "4ta Justa", "3ra Mayor"], a: 0 },
+            { q: "¿A quién se le llama el 'Padre de la Sinfonía'?", o: ["Mozart", "Haydn", "Schubert"], a: 1 },
+            { q: "¿Qué notas forman la triada de Fa Mayor?", o: ["Fa-La-Do", "Fa-Lab-Do", "Fa-Sol-La"], a: 0 },
+            { q: "¿Qué indica el término 'Vivace'?", o: ["Muy lento", "Vivo y rápido", "Moderado"], a: 1 },
+            { q: "¿En qué tonalidad suele estar el clarinete estándar?", o: ["Do", "Sib (Si bemol)", "Mib"], a: 1 },
+            { q: "¿Cuál es la frecuencia aprox. del La central (A4)?", o: ["432 Hz", "440 Hz", "512 Hz"], a: 1 },
+            { q: "¿Cuál es el tercer grado de la escala de La Menor?", o: ["Do", "Si", "Re"], a: 0 },
+            { q: "¿Quién compuso la ópera 'Carmen'?", o: ["Verdi", "Puccini", "Bizet"], a: 2 }
+        ];
+
+        const IRON_CFG = { iron: { s: 0.46, y: 7.3, ry: 180, rx: 4, mat: true }, helmet: { s: 1.10, y: 11.0, mat: true } };
+        const CONFIG = { obs:{s:0.7,y:8.4,ry:0}, high:{s:2.45,y:8.4,ry:180}, coin:{s:1.3,y:8.6,rx:0}, shield:{s:0.7,y:11.0}, hammer:{s:1.35, y:10.5}, char:{s:0.82,y:8,z:16.5,rot:0}, iron:{s:0.82,y:8,z:12.5}, worldY:-2 };
+        const PHYSICS = { laneWidth:1.4, gravity:-0.025, jumpForce:0.18 };
+        const LEVELS = [
+            { id:1, t:30, g:10, spd:1.0, type:'normal', mh:3, mi:2 },
+            { id:2, t:45, g:20, spd:1.0, type:'normal', mh:3, mi:2 },
+            { id:3, t:60, g:35, spd:1.0, type:'normal', mh:3, mi:2, canIron:true },
+            { id:4, t:75, g:50, spd:1.0, type:'normal', mh:4, mi:3, canIron:true },
+            { id:5, t:90, g:65, spd:1.0, type:'normal', mh:4, mi:3, canIron:true },
+            { id:6, t:120, g:0, spd:1.0, type:'bonus', mh:5, mi:3, canIron:true },
+            { id:7, t:150, g:0, spd:1.05, type:'bonus', mh:5, mi:3, canIron:true },
+            { id:8, t:180, g:0, spd:1.10, type:'bonus', mh:6, mi:3, canIron:true },
+            { id:9, t:200, g:0, spd:1.20, type:'bonus', mh:6, mi:4, canIron:true },
+            { id:10, t:220, g:0, spd:1.35, type:'bonus', mh:7, mi:4, canIron:true },
+            { id:11, t:9999, g:0, spd:1.10, type:'endless', mh:8, mi:4, canIron:true }
+        ];
+
+        let gameState = 'SPLASH'; // SPLASH, START, MENU, COUNTDOWN, RUNNING, CRASHED
+        let scene, camera, renderer, clock, listener;
+        let cameraBase = new THREE.Vector3();
+        let mixer, loadingManager;
+        let groups={char:new THREE.Group(), iron:new THREE.Group(), world:new THREE.Group()};
+        let worldChunks=[], chunkLength=80, actions={}, activeAction=null;
+        let assets={obs:null,high:null,coin:null,shield:null,hammer:null,helmet:null};
+        let sounds={music1:null,music2:null,music3:null,music4:null,music5:null,coin:null,shield:null,crash:null,hammer:null,iron:null}, activeShieldSound=null, activeIronSound=null;
+        let currentMusic = null;
+        let currentLevelIdx=0, isPaused=false, isMuted=false;
+        let lane=1, tx=0, vy=0, isJump=false, isSlide=false;
+        let score=0, timeLeft=0, spawnT=0, gameObjects=[], particles=[], lightnings=[];
+        let isStumbling=false, gameSpeed=1.0;
+        let hasShield=false, shieldTime=0, hasHammer=false, hammerTime=0, hammersSpawned=0, hasIron=false, ironTime=0, ironSpawned=0;
+        let charLight, dirLight, ironLight;
+        let touchStartX=0, touchStartY=0;
+        let baseRotation=0, hipsBone=null, shakeTime=0;
+        let totalBank=0, levelsCompleted=new Array(LEVELS.length).fill(false), queuedPower=null, usedQuestions=[], endlessRecords=[0,0,0];
+
+        function init() {
+            // Setup Three.js
+            clock=new THREE.Clock(); scene=new THREE.Scene();
+            scene.fog = new THREE.Fog(0x111111, 40, 160);
+            scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+            
+            dirLight = new THREE.DirectionalLight(0xffffff, 1.2);
+            dirLight.position.set(10, 20, 10);
+            dirLight.castShadow = true;
+            dirLight.shadow.camera.top = 20;
+            dirLight.shadow.camera.bottom = -20;
+            dirLight.shadow.camera.left = -20;
+            dirLight.shadow.camera.right = 20;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            scene.add(dirLight);
+
+            camera=new THREE.PerspectiveCamera(60, window.innerWidth/window.innerHeight, 0.1, 1000);
+            renderer=new THREE.WebGLRenderer({antialias:true, alpha:true});
+            renderer.setSize(window.innerWidth,window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            document.getElementById('viewport').appendChild(renderer.domElement);
+
+            scene.add(groups.char); groups.char.visible = true;
+            scene.add(groups.iron); groups.iron.visible = false;
+            scene.add(groups.world); groups.world.visible = true;
+
+            charLight = new THREE.PointLight(0xffffff, 0, 15); charLight.position.set(0,2,0); groups.char.add(charLight);
+            ironLight = new THREE.PointLight(0xff0000, 0, 15); ironLight.position.set(0,2,0); groups.iron.add(ironLight);
+
+            listener=new THREE.AudioListener(); camera.add(listener);
+
+            window.addEventListener('keydown', onKey); 
+            document.addEventListener('touchstart', handleTouchStart, false); 
+            document.addEventListener('touchend', handleTouchEnd, false);
+            window.addEventListener('resize', handleResize);
+            handleResize();
+
+            // Cargar datos
+            const saved = localStorage.getItem('mr_totalCoins'); if(saved) totalBank = parseInt(saved);
+            const recs = localStorage.getItem('mr_endless_records'); if(recs) endlessRecords = JSON.parse(recs);
+
+            // INICIAR CARGA DE ASSETS
+            preloadAssets();
+            animate();
+        }
+
+        function preloadAssets() {
+            loadingManager = new THREE.LoadingManager();
+            loadingManager.onProgress = (url, itemsLoaded, itemsTotal) => {
+                const percent = Math.floor((itemsLoaded / itemsTotal) * 100);
+                document.getElementById('loader-bar').style.width = percent + '%';
+                document.getElementById('loader-text').innerText = 'Cargando ' + percent + '%';
+            };
+            loadingManager.onLoad = () => {
+                document.getElementById('splash-screen').style.display = 'none';
+                document.getElementById('start-screen').style.display = 'flex'; // Ir a Start Screen
+                checkDailyReward();
+                updateRecordsUI();
+                setupGameBG();
+            };
+
+            const fbxLoader = new THREE.FBXLoader(loadingManager);
+            const audioLoader = new THREE.AudioLoader(loadingManager);
+
+            // Cargar Modelos
+            Object.keys(ASSETS.models).forEach(key => {
+                fbxLoader.load(ASSETS.models[key], (obj) => {
+                    obj.traverse(c => { if(c.isMesh) { c.castShadow=true; c.receiveShadow=true; } });
+                    if(key === 'char') {
+                        obj.scale.setScalar(CONFIG.char.s); groups.char.add(obj); groups.char.position.set(0,CONFIG.char.y,CONFIG.char.z);
+                        mixer = new THREE.AnimationMixer(obj);
+                    } else if(key === 'iron') {
+                        obj.scale.setScalar(IRON_CFG.iron.s); obj.rotation.y=THREE.Math.degToRad(IRON_CFG.iron.ry); obj.rotation.x=THREE.Math.degToRad(IRON_CFG.iron.rx);
+                        if(IRON_CFG.iron.mat) obj.traverse(ch=>{if(ch.isMesh)ch.material=new THREE.MeshBasicMaterial({map:ch.material.map,color:0xffffff,skinning:ch.material.skinning});});
+                        groups.iron.add(obj); groups.iron.position.set(0,CONFIG.char.y,CONFIG.iron.z);
+                    } else if(key === 'world') {
+                         const box=new THREE.Box3().setFromObject(obj); chunkLength=(box.max.z-box.min.z)>10?(box.max.z-box.min.z)-0.5:100;
+                         groups.world.clear(); worldChunks=[];
+                         for(let i=0;i<4;i++){const c=obj.clone();c.position.set(0,CONFIG.worldY,-3-(i*chunkLength));c.rotation.y=Math.PI/2;groups.world.add(c);worldChunks.push(c);}
+                    } else {
+                        // Assets (coin, obs, etc)
+                        let c=CONFIG[key]; if(key==='helmet') c = IRON_CFG.helmet;
+                        obj.scale.setScalar(c.s); if(c.ry)obj.rotation.y=THREE.Math.degToRad(c.ry); if(c.rx)obj.rotation.x=THREE.Math.degToRad(c.rx); obj.position.y=c.y;
+                        if(['shield','hammer'].includes(key) || (key==='helmet' && IRON_CFG.helmet.mat)){
+                            obj.traverse(ch=>{ if(ch.isMesh) ch.material=new THREE.MeshBasicMaterial({map:ch.material.map, color:0xffffff}); });
+                        }
+                        assets[key] = obj;
+                    }
+                });
+            });
+
+            // Cargar Anims
+            Object.keys(ASSETS.anims).forEach(key => {
+                fbxLoader.load(ASSETS.anims[key], (obj) => {
+                    const clip = obj.animations[0];
+                    if(key === 'jump') sanitizeJump(clip);
+                    const act = mixer.clipAction(clip);
+                    if(key==='run'||key==='idle'){ act.loop=THREE.LoopRepeat; act.clampWhenFinished=false; }
+                    else { act.loop=THREE.LoopOnce; act.clampWhenFinished=true; }
+                    actions[key] = act;
+                    if(key==='idle') { actions.idle.play(); activeAction=actions.idle; }
+                });
+            });
+
+            // Cargar Audio
+            Object.keys(ASSETS.audio).forEach(key => {
+                audioLoader.load(ASSETS.audio[key], (buffer) => {
+                    const s = new THREE.Audio(listener);
+                    s.setBuffer(buffer);
+                    if(key.startsWith('music') || key==='shield') s.setLoop(true);
+                    s.setVolume(key==='shield'?2.5:(key.startsWith('music')?0.5:0.8));
+                    sounds[key] = s;
+                });
+            });
+        }
+
+        function goToMenu() {
+            document.getElementById('start-screen').style.display = 'none';
+            document.getElementById('menu-panel').style.display = 'flex';
+            document.getElementById('total-bank-menu').innerText = "TOTAL: " + totalBank + " 🟡";
+            
+            // Reanudar contexto audio si es necesario
+            if(listener.context.state === 'suspended') listener.context.resume();
+        }
+
+        function startGame() {
+            const idx = parseInt(document.getElementById('level-selector').value);
+            startLevel(idx);
+        }
+
+        function setupGameBG() {
+            document.getElementById('game-background').style.backgroundImage = `url('${ASSETS.img.gameBg}')`;
+            document.getElementById('gameover').style.backgroundImage = `linear-gradient(rgba(0,0,0,0.7), rgba(0,0,0,0.7)), url('${ASSETS.img.gameBg}')`;
+        }
+
+        // --- FUNCIONES CORE DEL JUEGO (ADAPTADAS) ---
+        function sanitizeJump(clip) {
+             const filteredTracks = []; let removedCount = 0;
+             clip.tracks.forEach(track => {
+                 const trackName = track.name.toLowerCase();
+                 const isRotation = trackName.includes('.quaternion') || trackName.includes('.rotation');
+                 const isRoot = trackName.includes('hips') || trackName.includes('root') || trackName.includes('pelvis');
+                 if (isRotation && isRoot) { removedCount++; } else { filteredTracks.push(track); }
+             });
+             if(removedCount > 0) { clip.tracks = filteredTracks; }
+        }
+
+        function handleResize() {
+            const w=window.innerWidth, h=window.innerHeight; renderer.setSize(w,h); camera.aspect=w/h; camera.updateProjectionMatrix();
+            if(w<h) camera.position.set(0,14,32); else camera.position.set(0,10.5,22);
+            cameraBase.copy(camera.position); camera.lookAt(0,8.5,CONFIG.char.z-10);
+        }
+
+        function toggleBaseRotation() { baseRotation=(baseRotation===0)?Math.PI:0; groups.char.rotation.y=baseRotation; }
+
+        function startLevel(idx) {
+            stopAllAudio();
+            currentLevelIdx=idx; const lvl=LEVELS[currentLevelIdx]; score=0; timeLeft=lvl.t;
+            hammersSpawned=0; ironSpawned=0; resetPowers(); deactivateIron();
+            lane=1; tx=0; groups.char.position.x=0; groups.iron.position.x=0;
+            gameState = 'COUNTDOWN'; gameSpeed=0; shakeTime=0;
+
+            if(mixer) mixer.stopAllAction();
+            if(actions.crash) actions.crash.reset();
+            gameObjects.forEach(o=>scene.remove(o)); gameObjects=[]; lightnings.forEach(l=>scene.remove(l)); lightnings=[];
+            if(worldChunks.length>0) for(let i=0;i<4;i++) worldChunks[i].position.set(0,CONFIG.worldY,-3-(i*chunkLength));
+
+            document.getElementById('menu-panel').style.display='none';
+            document.querySelectorAll('.overlay').forEach(d=>d.style.display='none');
+            document.getElementById('hud-layer').style.display='block';
+            document.getElementById('level-display').innerText="NIVEL "+lvl.id;
+            updateHUD();
+
+            if(groups.char) groups.char.rotation.y = baseRotation;
+            if(actions.idle) { actions.idle.reset().play(); activeAction=actions.idle; }
+
+            const cd=document.getElementById('countdown-layer'); const txt=document.getElementById('countdown-txt'); cd.style.display='flex';
+            let c=3; txt.innerText=c;
+            function step(){
+                if(c>0){ txt.innerText=c; c--; setTimeout(step,1000); }
+                else {
+                    txt.innerText="¡CORRE!";
+                    setTimeout(()=>{ cd.style.display='none'; beginRun(); if(queuedPower) { if(queuedPower==='shield')activateShield(); else if(queuedPower==='hammer')activateHammer(); else if(queuedPower==='iron')activateIron(); queuedPower=null; } }, 500);
+                }
+            }
+            step();
+        }
+
+        function beginRun(){
+            gameState='RUNNING'; gameSpeed=1.0; isPaused=false;
+            if(actions.run){ if(activeAction)activeAction.stop(); actions.run.reset().play(); activeAction=actions.run; }
+            stopAllAudio();
+            const trackNum = Math.floor(currentLevelIdx/2)+1;
+            const trackKey = 'music'+trackNum;
+            if(sounds[trackKey]) { currentMusic=sounds[trackKey]; currentMusic.play(); }
+        }
+
+        function updateHUD(){ const lvl=LEVELS[currentLevelIdx]; const g=lvl.type==='bonus'?'∞':lvl.g; document.getElementById('score-box').innerHTML=`TIEMPO: ${Math.ceil(timeLeft)}s<br>🟡 ${score} / ${g}`; }
+
+        function animate(){
+            requestAnimationFrame(animate);
+            const dt=clock.getDelta(); const t=clock.getElapsedTime();
+            if(mixer) mixer.update(dt);
+
+            if(shakeTime>0){ shakeTime-=dt; const r=0.5; camera.position.x=cameraBase.x+(Math.random()-0.5)*r; camera.position.y=cameraBase.y+(Math.random()-0.5)*r; }
+            else if(camera.position.x!==cameraBase.x || camera.position.y!==cameraBase.y) camera.position.copy(cameraBase);
+
+            if(hasIron) { groups.iron.position.y = IRON_CFG.iron.y + 1.0 + Math.sin(t*3)*0.3; groups.iron.rotation.z = Math.sin(t*2) * 0.1; groups.iron.position.x = groups.char.position.x; trail(groups.iron.position); }
+            for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.position.add(p.userData.vel);p.scale.multiplyScalar(0.9);if(p.scale.x<0.01){scene.remove(p);particles.splice(i,1);}}
+            for(let i=lightnings.length-1;i>=0;i--){let l=lightnings[i];l.userData.life--;if(l.userData.life<=0){scene.remove(l);lightnings.splice(i,1);}}
+            if(hasHammer && Math.random() > 0.80) spawnLightning();
+
+            if(gameState==='RUNNING' && !isPaused){
+                 const playerZ = hasIron ? CONFIG.iron.z : CONFIG.char.z; 
+                 const hitDist = hasIron ? 2.5 : 1.0; 
+                 let lvlSpd=LEVELS[currentLevelIdx].spd * gameSpeed;
+                 if(LEVELS[currentLevelIdx].type==='endless') gameSpeed+=0.00015;
+
+                 const spd=20*dt*lvlSpd;
+                 if(worldChunks.length>0)worldChunks.forEach(c=>{c.position.z+=spd;if(c.position.z>chunkLength){let min=1000;worldChunks.forEach(w=>{if(w.position.z<min)min=w.position.z;});c.position.z=min-chunkLength;}});
+                 
+                 if(!hasIron && isJump){ groups.char.position.y+=vy; vy+=PHYSICS.gravity; if(groups.char.position.y<=CONFIG.char.y){groups.char.position.y=CONFIG.char.y; isJump=false; restoreRun();} }
+                 groups.char.position.x=THREE.MathUtils.lerp(groups.char.position.x,tx,0.15);
+
+                 spawnT+=dt; const spawnThreshold = currentLevelIdx >= 4 ? (0.55/lvlSpd) : (0.9/lvlSpd);
+                 if(spawnT > spawnThreshold){ spawn(); spawnT=0; }
+
+                 if(hasShield){shieldTime-=dt;document.getElementById('shield-timer').innerText=Math.ceil(shieldTime);if(shieldTime<=0)deactivateShield();}
+                 if(hasHammer){hammerTime-=dt;document.getElementById('hammer-timer').innerText=Math.ceil(hammerTime);if(Math.random()>0.92)spawnLightning();if(hammerTime<=0)deactivateHammer();}
+                 if(hasIron){ironTime-=dt;document.getElementById('iron-timer').innerText=Math.ceil(ironTime);if(ironTime<=0)deactivateIron();}
+
+                 for(let i=gameObjects.length-1;i>=0;i--){
+                     let o=gameObjects[i]; o.position.z+=spd; if(['coin','shield','hammer','helmet'].includes(o.userData.t))o.rotation.y+=3*dt;
+                     if(Math.abs(o.position.z - playerZ) < hitDist && Math.abs(o.position.x - groups.char.position.x) < 0.6){
+                         const type=o.userData.t;
+                         if(type==='coin'){ const pts=(hasHammer||hasIron)?2:1; score+=pts; updateHUD(); scene.remove(o); gameObjects.splice(i,1); explode(o.position,0xffff00,10); if(sounds.coin&&!sounds.coin.isPlaying)sounds.coin.play(); checkWin(); }
+                         else if(type==='shield'){ if(isJump && !hasIron){activateShield();scene.remove(o);gameObjects.splice(i,1);explode(o.position,0xffffff,15);} }
+                         else if(type==='hammer'){ if(isJump && !hasIron){activateHammer();scene.remove(o);gameObjects.splice(i,1);explode(o.position,0x0088ff,20);} }
+                         else if(type==='helmet'){ if(isJump){activateIron();scene.remove(o);gameObjects.splice(i,1);explode(o.position,0xff0000,30);} }
+                         else {
+                             if(hasIron) { explode(o.position,0xffaa00,30); scene.remove(o); gameObjects.splice(i,1); }
+                             else {
+                                 let safe=(type==='obs'&&isJump)||(type==='high'&&isSlide);
+                                 if(hasShield&&!safe){deactivateShield();explode(o.position,0xff0000,25);scene.remove(o);gameObjects.splice(i,1);}
+                                 else if(!safe && !isStumbling){ triggerCrash(); }
+                             }
+                         }
+                     } else if(o.position.z>20){ scene.remove(o); gameObjects.splice(i,1); }
+                 }
+                 if(gameSpeed>0) timeLeft-=dt;
+                 updateHUD(); if(timeLeft<=0) checkTimeOut();
+            }
+            renderer.render(scene,camera);
+        }
+
+        // --- FUNCIONES SOPORTE ---
+        function handleTouchStart(e){touchStartX=e.changedTouches[0].screenX;touchStartY=e.changedTouches[0].screenY;}
+        function handleTouchEnd(e){if(gameState!=='RUNNING')return;const dx=e.changedTouches[0].screenX-touchStartX;const dy=e.changedTouches[0].screenY-touchStartY;if(Math.abs(dx)>Math.abs(dy)){if(Math.abs(dx)>30){if(dx>0&&lane<2)lane++;else if(dx<0&&lane>0)lane--;tx=(lane-1)*PHYSICS.laneWidth;}}else{if(Math.abs(dy)>30){if(dy<0&&!isJump&&!hasIron){isJump=true;vy=PHYSICS.jumpForce;playAnim('jump');}else if(dy>0&&!isSlide&&!hasIron){isSlide=true;playAnim('slide');setTimeout(()=>{isSlide=false;if(!isJump)restoreRun();},800);}}else{togglePause();}}}
+        
+        function onKey(e){
+            if(gameState !== 'RUNNING' || isPaused) return;
+            if(e.code==='Space'){togglePause();return;}
+            if(e.key==='ArrowLeft'&&lane>0)lane--;
+            if(e.key==='ArrowRight'&&lane<2)lane++;
+            if(e.key==='ArrowUp'&&!isJump&&!hasIron){isJump=true;vy=PHYSICS.jumpForce;playAnim('jump');}
+            if(e.key==='ArrowDown'&&!isSlide&&!hasIron){isSlide=true;playAnim('slide');setTimeout(()=>{isSlide=false;if(!isJump)restoreRun();},800);}
+            tx=(lane-1)*PHYSICS.laneWidth;
+        }
+
+        function spawn(){
+             if(!assets.obs&&!assets.coin)return;
+             const r=Math.random(), lvl=LEVELS[currentLevelIdx];
+             const coinChance = currentLevelIdx >= 5 ? 0.65 : 0.55; 
+             if(lvl.canIron && ironSpawned < lvl.mi && !hasIron && r < 0.05 && assets.helmet) { spawnObj(assets.helmet, Math.floor(Math.random()*3), IRON_CFG.helmet.y, 'helmet'); ironSpawned++; return; }
+             if(r < 0.10 && assets.hammer && hammersSpawned < lvl.mh && assets.hammer) { spawnObj(assets.hammer, Math.floor(Math.random()*3), CONFIG.hammer.y, 'hammer'); hammersSpawned++; return; }
+             else if(r < 0.15 && assets.shield && assets.shield) { spawnObj(assets.shield, Math.floor(Math.random()*3), CONFIG.shield.y, 'shield'); return; }
+             if(r < (0.15 + coinChance) && assets.coin) { if(currentLevelIdx >= 5 && Math.random() > 0.5) { spawnCoinRow(); } else { spawnObj(assets.coin, Math.floor(Math.random()*3), CONFIG.coin.y, 'coin'); } }
+             else if(assets.obs) { if(currentLevelIdx >= 5 && Math.random() > 0.2) { spawnWall(); } else { spawnObsSingle(); } }
+        }
+
+        function spawnCoinRow() { if(!assets.coin) return; for(let i=0; i<3; i++) spawnObj(assets.coin, i, CONFIG.coin.y, 'coin'); }
+        function spawnWall() { if(!assets.obs || !assets.high) return; const r = Math.random(); if(r < 0.33) for(let i=0; i<3; i++) spawnObj(assets.obs, i, CONFIG.obs.y, 'obs'); else if(r < 0.66) for(let i=0; i<3; i++) spawnObj(assets.high, i, CONFIG.high.y, 'high'); else for(let i=0; i<3; i++) spawnObj(Math.random()>0.5?assets.high:assets.obs, i, Math.random()>0.5?CONFIG.high.y:CONFIG.obs.y, Math.random()>0.5?'high':'obs'); }
+        function spawnObsSingle() { const isHigh = (Math.random() > 0.5 && assets.high); const obj = isHigh ? assets.high : assets.obs; if(!obj) return; spawnObj(obj, Math.floor(Math.random()*3), isHigh ? CONFIG.high.y : CONFIG.obs.y, isHigh ? 'high' : 'obs'); }
+        function spawnObj(asset,l,y,t){ if(!asset) return; const m=asset.clone(); m.position.set((l-1)*PHYSICS.laneWidth,y,-100); m.userData={t:t}; m.traverse(c=>{if(c.isMesh){c.castShadow=true;c.receiveShadow=true;}}); scene.add(m); gameObjects.push(m); }
+
+        function checkWin(){ if(LEVELS[currentLevelIdx].type==='normal' && score>=LEVELS[currentLevelIdx].g){finishLevel('WIN');} }
+        function checkTimeOut(){ if(LEVELS[currentLevelIdx].type==='bonus')finishLevel('BONUS'); else finishLevel('LOSE'); }
+        
+        function finishLevel(r){
+            gameState='MENU'; stopAllAudio(); resetPowers(); deactivateIron();
+            if(r==='WIN' || r === 'BONUS'){
+                totalBank += score; localStorage.setItem('mr_totalCoins', totalBank);
+                levelsCompleted[currentLevelIdx] = true;
+                if(r === 'WIN') { document.getElementById('complete-msg').innerText=`¡Conseguiste ${score} monedas!`; document.getElementById('level-complete').style.display='flex'; } 
+                else { document.getElementById('bonus-msg').innerText=`FELICIDADES\nRecogiste ${score} monedas`; document.getElementById('bonus-complete').style.display='flex'; }
+            }else{
+                 // LOGICA RANKING GAME OVER
+                 if(LEVELS[currentLevelIdx].type === 'endless') {
+                    endlessRecords.push(score); endlessRecords.sort((a,b) => b-a); endlessRecords = endlessRecords.slice(0, 3);
+                    localStorage.setItem('mr_endless_records', JSON.stringify(endlessRecords));
+                    const list = document.getElementById('gameover-rec-list'); list.innerHTML = '';
+                    endlessRecords.forEach((s, i) => { list.innerHTML += `<div style="display:flex; justify-content:space-between; color:${i===0?'gold':'white'}; border-bottom:1px solid #555; padding:5px 0;"><span style="font-weight:bold;">#${i+1}</span><span>${s} 🟡</span></div>`; });
+                    document.getElementById('endless-ranking-container').style.display = 'block';
+                 } else { document.getElementById('endless-ranking-container').style.display = 'none'; }
+                 document.getElementById('gameover').style.display='flex';
+            }
+        }
+
+        // AUDIO & UI
+        function stopAllAudio() { if(currentMusic&&currentMusic.isPlaying)currentMusic.stop(); Object.values(sounds).forEach(s=>{if(s&&s.isPlaying)s.stop()}); }
+        function togglePause(){ if(gameState!=='RUNNING')return; isPaused=!isPaused; document.getElementById('pause-screen').style.display=isPaused?'flex':'none'; if(isPaused){if(currentMusic)currentMusic.pause(); clock.stop();}else{if(currentMusic)currentMusic.play(); clock.start();} }
+        function toggleRecords(){ const b=document.getElementById('records-box'); b.style.display=(b.style.display==='block'?'none':'block'); }
+        function updateRecordsUI(){ const l=document.getElementById('rec-list'); l.innerHTML=''; endlessRecords.forEach((s,i)=>l.innerHTML+=`<div class="rec-row"><span>#${i+1}</span><span>${s} 🟡</span></div>`); }
+        function toggleMute(){ isMuted=!isMuted; document.getElementById('btn-mute').innerText=isMuted?"🔇":"🔊"; listener.setMasterVolume(isMuted?0:1); }
+        function retryLevel(){ startLevel(currentLevelIdx); }
+        function restartFromGO(){ startLevel(parseInt(document.getElementById('go-selector').value)); }
+        function restartFromPause(){ togglePause(); startLevel(parseInt(document.getElementById('pause-selector').value)); }
+        function nextLevel(){ document.getElementById('level-complete').style.display='none'; document.getElementById('bonus-complete').style.display='none'; if(currentLevelIdx<LEVELS.length-1)startQuiz(); else document.getElementById('game-win').style.display='flex'; }
+        
+        // Quiz
+        function startQuiz(){
+            let pool=MUSIC_QUIZ.filter((_,i)=>!usedQuestions.includes(i)); if(pool.length===0){usedQuestions=[];pool=MUSIC_QUIZ;}
+            const qIdx=Math.floor(Math.random()*pool.length); usedQuestions.push(MUSIC_QUIZ.indexOf(pool[qIdx])); const q=pool[qIdx];
+            const pKey=['shield','hammer','iron'][Math.floor(Math.random()*3)]; queuedPower=pKey;
+            
+            const img=document.getElementById('quiz-reward-img'); img.src=ASSETS.img[pKey]; img.style.display='block';
+            document.getElementById('quiz-question').innerText=q.q;
+            const opts=document.getElementById('quiz-options'); opts.innerHTML='';
+            let idxs=[0,1,2].sort(()=>Math.random()-0.5);
+            idxs.forEach(i=>{ const b=document.createElement('button'); b.className='quiz-option'; b.innerText=q.o[i]; b.onclick=()=>handleQuiz(i===q.a,b); opts.appendChild(b); });
+            
+            document.getElementById('quiz-layer').style.display='flex'; document.getElementById('quiz-timer-fill').style.width='100%';
+            let t=10; quizTimerInterval=setInterval(()=>{ t-=0.1; document.getElementById('quiz-timer-fill').style.width=(t*10)+'%'; if(t<=0)handleQuiz(false,null); },100);
+        }
+        function handleQuiz(ok,btn){
+            clearInterval(quizTimerInterval); document.querySelectorAll('.quiz-option').forEach(o=>o.disabled=true);
+            if(ok){ if(btn)btn.classList.add('correct'); document.getElementById('quiz-question').innerText=`¡GANASTE: ${queuedPower.toUpperCase()}!`; }
+            else{ if(btn)btn.classList.add('wrong'); queuedPower=null; document.getElementById('quiz-question').innerText="¡INCORRECTO!"; }
+            setTimeout(()=>{ document.getElementById('quiz-layer').style.display='none'; startLevel(currentLevelIdx+1); },1500);
+        }
+
+        // Powers & FX
+        function activateShield(){hasShield=true;shieldTime=10;updateCharLight();document.getElementById('shield-hud').style.display='block';setPowerText("ESCUDO ACTIVADO","#00ffff");if(currentMusic)currentMusic.pause();if(sounds.shield){activeShieldSound=sounds.shield;activeShieldSound.play();}}
+        function deactivateShield(){hasShield=false;updateCharLight();document.getElementById('shield-hud').style.display='none';hidePowerText();if(activeShieldSound)activeShieldSound.stop();if(!hasHammer&&!hasIron&&currentMusic&&gameState==='RUNNING')currentMusic.play();}
+        function activateHammer(){hasHammer=true;hammerTime=10;updateCharLight();document.getElementById('hammer-hud').style.display='block';setPowerText("X2 PUNTOS","#ffd700");if(currentMusic)currentMusic.pause();if(sounds.hammer)sounds.hammer.play();}
+        function deactivateHammer(){hasHammer=false;updateCharLight();document.getElementById('hammer-hud').style.display='none';hidePowerText();if(sounds.hammer)sounds.hammer.stop();if(!hasIron&&currentMusic&&gameState==='RUNNING')currentMusic.play();}
+        function activateIron(){hasIron=true;ironTime=15;resetPowers();if(currentMusic)currentMusic.pause();explode(groups.char.position,0x00ffff,50);groups.char.visible=false;groups.iron.visible=true;if(ironLight)ironLight.intensity=2.0;document.getElementById('iron-hud').style.display='block';setPowerText("ESCUDO & X2","#ff3333");if(sounds.iron){activeIronSound=sounds.iron;activeIronSound.play();}}
+        function deactivateIron(){hasIron=false;groups.char.visible=true;groups.iron.visible=false;if(ironLight)ironLight.intensity=0;document.getElementById('iron-hud').style.display='none';hidePowerText();if(activeIronSound)activeIronSound.stop();if(gameState!=='CRASHED'&&currentMusic)currentMusic.play();if(actions.run){if(activeAction)activeAction.stop();actions.run.reset().play();activeAction=actions.run;}}
+        
+        function setPowerText(t,c){const e=document.getElementById('power-text-indicator');e.innerText=t;e.style.color=c;e.style.display='block';}
+        function hidePowerText(){document.getElementById('power-text-indicator').style.display='none';}
+        function updateCharLight(){ if(hasHammer){charLight.intensity=2.0;charLight.color.setHex(0x0088ff);} else if(hasShield){charLight.intensity=2.0;charLight.color.setHex(0xffffff);} else charLight.intensity=0; }
+        
+        function explode(pos,c,cnt){const geo=new THREE.TetrahedronGeometry(0.3);const mat=new THREE.MeshBasicMaterial({color:c,transparent:true});for(let i=0;i<cnt;i++){const p=new THREE.Mesh(geo,mat);p.position.copy(pos);p.userData={vel:new THREE.Vector3((Math.random()-0.5)*0.5,Math.random()*0.5,(Math.random()-0.5)*0.5)};scene.add(p);particles.push(p);}}
+        function trail(pos){const p=new THREE.Mesh(new THREE.BoxGeometry(0.4,0.4,1.5),new THREE.MeshBasicMaterial({color:0xffffaa,transparent:true,opacity:0.6}));p.position.copy(pos);p.position.z+=1;p.userData={vel:new THREE.Vector3(0,0,0.8)};scene.add(p);particles.push(p);}
+        function spawnLightning(){ /* Simplificado para APK */ }
+        function checkDailyReward(){ /* Lógica simplificada */ const d=new Date().toDateString(); if(localStorage.getItem('mr_last')!==d){ totalBank+=10; localStorage.setItem('mr_totalCoins',totalBank); localStorage.setItem('mr_last',d); }}
+
+        init();
+    </script>
+</body>
+</html>
